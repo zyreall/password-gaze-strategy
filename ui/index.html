@@ -330,10 +330,20 @@
         // Load KMeans parameters
         async function loadModelParams() {
             try {
-                const response = await fetch('model/kmeans_params.json');
+                // Try relative path first (works with local server)
+                let response = await fetch('model/kmeans_params.json');
+                
+                // If that fails, try absolute path from current directory
+                if (!response.ok) {
+                    const currentPath = window.location.pathname;
+                    const basePath = currentPath.substring(0, currentPath.lastIndexOf('/'));
+                    response = await fetch(basePath + '/model/kmeans_params.json');
+                }
+                
                 if (!response.ok) {
                     throw new Error(`Failed to load model: ${response.status}`);
                 }
+                
                 modelParams = await response.json();
                 console.log('Model loaded:', modelParams.k, 'clusters,', modelParams.features.length, 'features');
                 

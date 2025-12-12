@@ -5,8 +5,16 @@ A minimal frontend demo for predicting password creation strategies based on sim
 ## How to Use
 
 1. **Open the demo:**
-   - Simply open `index.html` in any modern web browser
-   - No server or backend required - it's a standalone HTML file
+   - **Option A (Recommended):** Use a local HTTP server:
+     ```bash
+     cd ui
+     python3 -m http.server 8000
+     # Then open http://localhost:8000 in your browser
+     ```
+   - **Option B:** Open `index.html` directly in your browser
+     - Note: Some browsers may block loading the model JSON file due to CORS
+     - If the model doesn't load, use Option A instead
+   - No backend required - it's a standalone HTML file with client-side inference
 
 2. **Enter a password:**
    - Type a password in the input box (it will be masked)
@@ -23,13 +31,23 @@ A minimal frontend demo for predicting password creation strategies based on sim
 
 ## Prediction Logic
 
-The demo uses a simple heuristic-based prediction (not a trained model):
+The demo uses **real KMeans inference** from the trained clustering model:
 
-- **Focused / Stable Strategy (Cluster 1):**
-  - If `gaze_valid_ratio >= 0.25` AND `fixation_std_duration <= 700`
-  
-- **Exploratory / Unstable Strategy (Cluster 0):**
-  - Otherwise
+1. **Feature Construction:**
+   - Uses 4 UI-controlled features: `gaze_valid_ratio`, `fixation_std_duration`, `gaze_dispersion`, `pupil_mean`
+   - Sets other features to dataset means (z=0 after standardization)
+
+2. **Standardization:**
+   - Applies z-score normalization: `(value - mean) / std`
+   - Uses mean/std from the training dataset
+
+3. **Cluster Assignment:**
+   - Computes Euclidean distance to each cluster center in standardized space
+   - Assigns to nearest cluster (Cluster 0 or 1)
+
+4. **Label Mapping:**
+   - **Cluster 1:** Focused / Stable (higher gaze_valid_ratio, higher pupil_mean)
+   - **Cluster 0:** Exploratory / Unstable (lower gaze_valid_ratio, lower pupil_mean)
 
 ## Privacy Note
 

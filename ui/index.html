@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Password Gaze Strategy Predictor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .section {
+            margin-bottom: 30px;
+        }
+
+        .section-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 12px;
+        }
+
+        .password-input {
+            width: 100%;
+            padding: 12px 16px;
+            font-size: 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            transition: border-color 0.3s;
+        }
+
+        .password-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .slider-container {
+            margin-bottom: 20px;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: #555;
+        }
+
+        .slider-value {
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .slider {
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            background: #e0e0e0;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .predict-button {
+            width: 100%;
+            padding: 14px;
+            font-size: 16px;
+            font-weight: 600;
+            color: white;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+
+        .predict-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .predict-button:active {
+            transform: translateY(0);
+        }
+
+        .result-panel {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            display: none;
+        }
+
+        .result-panel.show {
+            display: block;
+        }
+
+        .result-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 12px;
+        }
+
+        .strategy-label {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .strategy-label.focused {
+            color: #28a745;
+        }
+
+        .strategy-label.exploratory {
+            color: #ff6b6b;
+        }
+
+        .cluster-id {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 16px;
+        }
+
+        .feedback-list {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .feedback-list li {
+            padding: 8px 0;
+            padding-left: 24px;
+            position: relative;
+            color: #555;
+            line-height: 1.6;
+        }
+
+        .feedback-list li:before {
+            content: "•";
+            position: absolute;
+            left: 8px;
+            color: #667eea;
+            font-weight: bold;
+            font-size: 20px;
+        }
+
+        .privacy-note {
+            margin-top: 20px;
+            padding: 12px;
+            background: #e3f2fd;
+            border-radius: 6px;
+            font-size: 12px;
+            color: #1976d2;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Password Gaze Strategy Predictor</h1>
+        <p class="subtitle">Simulated gaze-based password creation strategy analysis</p>
+
+        <div class="section">
+            <div class="section-title">Password Input</div>
+            <input 
+                type="password" 
+                id="passwordInput" 
+                class="password-input" 
+                placeholder="Enter password (not stored)"
+                autocomplete="off"
+            >
+        </div>
+
+        <div class="section">
+            <div class="section-title">Simulated Gaze Signals</div>
+            
+            <div class="slider-container">
+                <div class="slider-label">
+                    <span>Gaze Valid Ratio</span>
+                    <span class="slider-value" id="gazeValidValue">0.20</span>
+                </div>
+                <input 
+                    type="range" 
+                    id="gazeValidSlider" 
+                    class="slider" 
+                    min="0" 
+                    max="1" 
+                    step="0.01" 
+                    value="0.2"
+                >
+            </div>
+
+            <div class="slider-container">
+                <div class="slider-label">
+                    <span>Fixation Std Duration (ms)</span>
+                    <span class="slider-value" id="fixationStdValue">600</span>
+                </div>
+                <input 
+                    type="range" 
+                    id="fixationStdSlider" 
+                    class="slider" 
+                    min="0" 
+                    max="1500" 
+                    step="10" 
+                    value="600"
+                >
+            </div>
+        </div>
+
+        <button class="predict-button" id="predictButton">Predict Strategy</button>
+
+        <div class="result-panel" id="resultPanel">
+            <div class="result-title">Prediction Result</div>
+            <div class="strategy-label" id="strategyLabel"></div>
+            <div class="cluster-id" id="clusterId"></div>
+            <ul class="feedback-list" id="feedbackList"></ul>
+        </div>
+
+        <div class="privacy-note">
+            🔒 Privacy: Your password is never stored or transmitted. This is a local demo only.
+        </div>
+    </div>
+
+    <script>
+        // Get DOM elements
+        const gazeValidSlider = document.getElementById('gazeValidSlider');
+        const fixationStdSlider = document.getElementById('fixationStdSlider');
+        const gazeValidValue = document.getElementById('gazeValidValue');
+        const fixationStdValue = document.getElementById('fixationStdValue');
+        const predictButton = document.getElementById('predictButton');
+        const resultPanel = document.getElementById('resultPanel');
+        const strategyLabel = document.getElementById('strategyLabel');
+        const clusterId = document.getElementById('clusterId');
+        const feedbackList = document.getElementById('feedbackList');
+
+        // Update slider value displays
+        gazeValidSlider.addEventListener('input', function() {
+            gazeValidValue.textContent = parseFloat(this.value).toFixed(2);
+        });
+
+        fixationStdSlider.addEventListener('input', function() {
+            fixationStdValue.textContent = parseInt(this.value);
+        });
+
+        // Prediction logic (heuristic-based)
+        function predictStrategy(gazeValidRatio, fixationStdDuration) {
+            // Heuristic: If gaze_valid_ratio >= 0.25 AND fixation_std_duration <= 700 -> Focused/Stable (cluster=1)
+            // else -> Exploratory/Unstable (cluster=0)
+            if (gazeValidRatio >= 0.25 && fixationStdDuration <= 700) {
+                return {
+                    cluster: 1,
+                    label: 'Focused / Stable',
+                    feedback: [
+                        'Your gaze patterns suggest focused, deliberate attention during password creation.',
+                        'Consider using longer, more complex passwords to leverage this stable strategy.',
+                        'You may benefit from password managers that generate strong passwords.'
+                    ]
+                };
+            } else {
+                return {
+                    cluster: 0,
+                    label: 'Exploratory / Unstable',
+                    feedback: [
+                        'Your gaze patterns suggest more exploratory visual search during password creation.',
+                        'Try focusing on a specific password generation strategy to improve consistency.',
+                        'Consider using mnemonic techniques or passphrase methods for better recall.'
+                    ];
+                };
+            }
+        }
+
+        // Handle prediction button click
+        predictButton.addEventListener('click', function() {
+            const gazeValidRatio = parseFloat(gazeValidSlider.value);
+            const fixationStdDuration = parseInt(fixationStdSlider.value);
+
+            // Predict strategy
+            const prediction = predictStrategy(gazeValidRatio, fixationStdDuration);
+
+            // Update UI
+            strategyLabel.textContent = prediction.label;
+            strategyLabel.className = 'strategy-label ' + (prediction.cluster === 1 ? 'focused' : 'exploratory');
+            
+            clusterId.textContent = `Cluster ID: ${prediction.cluster}`;
+
+            // Update feedback list
+            feedbackList.innerHTML = '';
+            prediction.feedback.forEach(feedback => {
+                const li = document.createElement('li');
+                li.textContent = feedback;
+                feedbackList.appendChild(li);
+            });
+
+            // Show result panel
+            resultPanel.classList.add('show');
+        });
+
+        // Also update on slider change (optional: real-time updates)
+        // Uncomment below for real-time prediction updates
+        /*
+        gazeValidSlider.addEventListener('input', function() {
+            if (resultPanel.classList.contains('show')) {
+                predictButton.click();
+            }
+        });
+
+        fixationStdSlider.addEventListener('input', function() {
+            if (resultPanel.classList.contains('show')) {
+                predictButton.click();
+            }
+        });
+        */
+    </script>
+</body>
+</html>
+

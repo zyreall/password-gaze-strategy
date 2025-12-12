@@ -296,6 +296,10 @@
 
         <button type="button" class="predict-button" id="predictButton">Predict Strategy</button>
 
+        <div id="errorMessage" style="display: none; margin-top: 20px; padding: 12px; background: #ffebee; border-left: 4px solid #f44336; border-radius: 4px; color: #c62828; font-size: 14px;"></div>
+
+        <div style="margin-top: 10px; font-size: 12px; color: #666; text-align: center;" id="debugCounter">Predictions run: 0</div>
+
         <div class="result-panel" id="resultPanel">
             <div class="result-title">Prediction Result</div>
             <div class="strategy-label" id="strategyLabel"></div>
@@ -326,6 +330,27 @@
         const strategyLabel = document.getElementById('strategyLabel');
         const clusterId = document.getElementById('clusterId');
         const feedbackList = document.getElementById('feedbackList');
+        const errorMessage = document.getElementById('errorMessage');
+        const debugCounter = document.getElementById('debugCounter');
+        
+        // Debug counter for tracking predictions
+        let predictionCount = 0;
+
+        // Helper function to show error message
+        function showError(message) {
+            if (errorMessage) {
+                errorMessage.textContent = 'Error: ' + message;
+                errorMessage.style.display = 'block';
+            }
+            console.error('UI Error:', message);
+        }
+
+        // Helper function to hide error message
+        function hideError() {
+            if (errorMessage) {
+                errorMessage.style.display = 'none';
+            }
+        }
 
         // Load KMeans parameters
         async function loadModelParams() {
@@ -341,11 +366,16 @@
                 }
                 
                 if (!response.ok) {
-                    throw new Error(`Failed to load model: ${response.status}`);
+                    throw new Error(`Failed to load model: HTTP ${response.status}`);
                 }
                 
                 modelParams = await response.json();
                 console.log('Model loaded:', modelParams.k, 'clusters,', modelParams.features.length, 'features');
+                
+                // Validate model structure
+                if (!modelParams.features || !modelParams.scaler_mean || !modelParams.scaler_std || !modelParams.centers_z) {
+                    throw new Error('Invalid model structure: missing required fields');
+                }
                 
                 // Set default slider values to dataset means
                 const defaultGazeValid = modelParams.scaler_mean.gaze_valid_ratio;
@@ -365,9 +395,10 @@
                 pupilMeanSlider.value = defaultPupilMean.toFixed(2);
                 pupilMeanValue.textContent = defaultPupilMean.toFixed(2);
                 
+                hideError();
             } catch (error) {
                 console.error('Error loading model:', error);
-                alert('Failed to load model parameters. Please ensure model/kmeans_params.json exists.');
+                showError('Failed to load model parameters: ' + error.message + '. Please ensure model/kmeans_params.json exists.');
             }
         }
 
@@ -460,21 +491,28 @@
             };
         }
 
-        // Handle prediction button click
-        predictButton.addEventListener('click', function(event) {
-            // Prevent any default form submission behavior
-            if (event) {
-                event.preventDefault();
-                event.stopPropagation();
+        // Handle prediction button click - stable event listener
+        predictButton.addEventListener('click', (event) => {
+            // Always prevent default form submission behavior
+            event.preventDefault();
+            event.stopPropagation();
+            
+            // Increment debug counter immediately
+            predictionCount++;
+            if (debugCounter) {
+                debugCounter.textContent = `Predictions run: ${predictionCount}`;
             }
 
+            // Hide any previous errors
+            hideError();
+
             try {
+                // Validate model is loaded
                 if (!modelParams) {
-                    console.warn('Model not loaded yet. Please wait...');
-                    alert('Model not loaded yet. Please wait...');
-                    return;
+                    throw new Error('Model not loaded yet. Please wait for model to load.');
                 }
 
+                // Get and validate input values
                 const gazeValidRatio = parseFloat(gazeValidSlider.value);
                 const fixationStdDuration = parseInt(fixationStdSlider.value);
                 const gazeDispersion = parseFloat(gazeDispersionSlider.value);
@@ -482,11 +520,16 @@
 
                 // Validate inputs
                 if (isNaN(gazeValidRatio) || isNaN(fixationStdDuration) || isNaN(gazeDispersion) || isNaN(pupilMean)) {
-                    throw new Error('Invalid input values. Please check all sliders.');
+                    throw new Error('Invalid input values. Please check all sliders have valid numbers.');
                 }
 
                 // Predict strategy using KMeans
                 const prediction = predictStrategyKMeans(gazeValidRatio, fixationStdDuration, gazeDispersion, pupilMean);
+
+                // Validate prediction result
+                if (!prediction || typeof prediction.cluster === 'undefined' || !prediction.label) {
+                    throw new Error('Prediction returned invalid result');
+                }
 
                 // Update UI
                 strategyLabel.textContent = prediction.label;
@@ -505,10 +548,16 @@
                 // Show result panel
                 resultPanel.classList.add('show');
                 
-                console.log('Prediction successful:', prediction.cluster, prediction.label);
+                console.log(`Prediction #${predictionCount} successful:`, prediction.cluster, prediction.label);
+                
             } catch (error) {
-                console.error('Prediction error:', error);
-                alert('Error making prediction: ' + error.message);
+                console.error(`Prediction #${predictionCount} error:`, error);
+                showError(error.message);
+            } finally {
+                // Ensure button remains enabled (in case it was disabled elsewhere)
+                if (predictButton) {
+                    predictButton.disabled = false;
+                }
             }
         });
 

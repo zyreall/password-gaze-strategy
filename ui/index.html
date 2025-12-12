@@ -294,7 +294,7 @@
             </div>
         </div>
 
-        <button class="predict-button" id="predictButton">Predict Strategy</button>
+        <button type="button" class="predict-button" id="predictButton">Predict Strategy</button>
 
         <div class="result-panel" id="resultPanel">
             <div class="result-title">Prediction Result</div>
@@ -461,18 +461,30 @@
         }
 
         // Handle prediction button click
-        predictButton.addEventListener('click', function() {
-            if (!modelParams) {
-                alert('Model not loaded yet. Please wait...');
-                return;
+        predictButton.addEventListener('click', function(event) {
+            // Prevent any default form submission behavior
+            if (event) {
+                event.preventDefault();
+                event.stopPropagation();
             }
 
-            const gazeValidRatio = parseFloat(gazeValidSlider.value);
-            const fixationStdDuration = parseInt(fixationStdSlider.value);
-            const gazeDispersion = parseFloat(gazeDispersionSlider.value);
-            const pupilMean = parseFloat(pupilMeanSlider.value);
-
             try {
+                if (!modelParams) {
+                    console.warn('Model not loaded yet. Please wait...');
+                    alert('Model not loaded yet. Please wait...');
+                    return;
+                }
+
+                const gazeValidRatio = parseFloat(gazeValidSlider.value);
+                const fixationStdDuration = parseInt(fixationStdSlider.value);
+                const gazeDispersion = parseFloat(gazeDispersionSlider.value);
+                const pupilMean = parseFloat(pupilMeanSlider.value);
+
+                // Validate inputs
+                if (isNaN(gazeValidRatio) || isNaN(fixationStdDuration) || isNaN(gazeDispersion) || isNaN(pupilMean)) {
+                    throw new Error('Invalid input values. Please check all sliders.');
+                }
+
                 // Predict strategy using KMeans
                 const prediction = predictStrategyKMeans(gazeValidRatio, fixationStdDuration, gazeDispersion, pupilMean);
 
@@ -492,6 +504,8 @@
 
                 // Show result panel
                 resultPanel.classList.add('show');
+                
+                console.log('Prediction successful:', prediction.cluster, prediction.label);
             } catch (error) {
                 console.error('Prediction error:', error);
                 alert('Error making prediction: ' + error.message);

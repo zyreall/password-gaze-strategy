@@ -260,6 +260,38 @@
                     value="600"
                 >
             </div>
+
+            <div class="slider-container">
+                <div class="slider-label">
+                    <span>Gaze Dispersion</span>
+                    <span class="slider-value" id="gazeDispersionValue">76.0</span>
+                </div>
+                <input 
+                    type="range" 
+                    id="gazeDispersionSlider" 
+                    class="slider" 
+                    min="0" 
+                    max="150" 
+                    step="1" 
+                    value="76"
+                >
+            </div>
+
+            <div class="slider-container">
+                <div class="slider-label">
+                    <span>Pupil Mean</span>
+                    <span class="slider-value" id="pupilMeanValue">3.60</span>
+                </div>
+                <input 
+                    type="range" 
+                    id="pupilMeanSlider" 
+                    class="slider" 
+                    min="2.0" 
+                    max="5.0" 
+                    step="0.01" 
+                    value="3.60"
+                >
+            </div>
         </div>
 
         <button class="predict-button" id="predictButton">Predict Strategy</button>
@@ -277,16 +309,57 @@
     </div>
 
     <script>
+        // Global model parameters (loaded from JSON)
+        let modelParams = null;
+
         // Get DOM elements
         const gazeValidSlider = document.getElementById('gazeValidSlider');
         const fixationStdSlider = document.getElementById('fixationStdSlider');
+        const gazeDispersionSlider = document.getElementById('gazeDispersionSlider');
+        const pupilMeanSlider = document.getElementById('pupilMeanSlider');
         const gazeValidValue = document.getElementById('gazeValidValue');
         const fixationStdValue = document.getElementById('fixationStdValue');
+        const gazeDispersionValue = document.getElementById('gazeDispersionValue');
+        const pupilMeanValue = document.getElementById('pupilMeanValue');
         const predictButton = document.getElementById('predictButton');
         const resultPanel = document.getElementById('resultPanel');
         const strategyLabel = document.getElementById('strategyLabel');
         const clusterId = document.getElementById('clusterId');
         const feedbackList = document.getElementById('feedbackList');
+
+        // Load KMeans parameters
+        async function loadModelParams() {
+            try {
+                const response = await fetch('model/kmeans_params.json');
+                if (!response.ok) {
+                    throw new Error(`Failed to load model: ${response.status}`);
+                }
+                modelParams = await response.json();
+                console.log('Model loaded:', modelParams.k, 'clusters,', modelParams.features.length, 'features');
+                
+                // Set default slider values to dataset means
+                const defaultGazeValid = modelParams.scaler_mean.gaze_valid_ratio;
+                const defaultFixationStd = modelParams.scaler_mean.fixation_std_duration;
+                const defaultGazeDispersion = modelParams.scaler_mean.gaze_dispersion;
+                const defaultPupilMean = modelParams.scaler_mean.pupil_mean;
+                
+                gazeValidSlider.value = defaultGazeValid.toFixed(2);
+                gazeValidValue.textContent = defaultGazeValid.toFixed(2);
+                
+                fixationStdSlider.value = Math.round(defaultFixationStd);
+                fixationStdValue.textContent = Math.round(defaultFixationStd);
+                
+                gazeDispersionSlider.value = Math.round(defaultGazeDispersion);
+                gazeDispersionValue.textContent = defaultGazeDispersion.toFixed(1);
+                
+                pupilMeanSlider.value = defaultPupilMean.toFixed(2);
+                pupilMeanValue.textContent = defaultPupilMean.toFixed(2);
+                
+            } catch (error) {
+                console.error('Error loading model:', error);
+                alert('Failed to load model parameters. Please ensure model/kmeans_params.json exists.');
+            }
+        }
 
         // Update slider value displays
         gazeValidSlider.addEventListener('input', function() {
@@ -297,58 +370,126 @@
             fixationStdValue.textContent = parseInt(this.value);
         });
 
-        // Prediction logic (heuristic-based)
-        function predictStrategy(gazeValidRatio, fixationStdDuration) {
-            // Heuristic: If gaze_valid_ratio >= 0.25 AND fixation_std_duration <= 700 -> Focused/Stable (cluster=1)
-            // else -> Exploratory/Unstable (cluster=0)
-            if (gazeValidRatio >= 0.25 && fixationStdDuration <= 700) {
-                return {
-                    cluster: 1,
-                    label: 'Focused / Stable',
-                    feedback: [
-                        'Your gaze patterns suggest focused, deliberate attention during password creation.',
-                        'Consider using longer, more complex passwords to leverage this stable strategy.',
-                        'You may benefit from password managers that generate strong passwords.'
-                    ]
-                };
-            } else {
-                return {
-                    cluster: 0,
-                    label: 'Exploratory / Unstable',
-                    feedback: [
-                        'Your gaze patterns suggest more exploratory visual search during password creation.',
-                        'Try focusing on a specific password generation strategy to improve consistency.',
-                        'Consider using mnemonic techniques or passphrase methods for better recall.'
-                    ]
-                };
+        gazeDispersionSlider.addEventListener('input', function() {
+            gazeDispersionValue.textContent = parseFloat(this.value).toFixed(1);
+        });
+
+        pupilMeanSlider.addEventListener('input', function() {
+            pupilMeanValue.textContent = parseFloat(this.value).toFixed(2);
+        });
+
+        // KMeans prediction logic
+        function predictStrategyKMeans(gazeValidRatio, fixationStdDuration, gazeDispersion, pupilMean) {
+            if (!modelParams) {
+                throw new Error('Model parameters not loaded');
             }
+
+            // Build feature vector in exact feature order
+            const featureVector = [];
+            
+            for (const feature of modelParams.features) {
+                let value;
+                
+                // Use UI slider values for exposed features
+                if (feature === 'gaze_valid_ratio') {
+                    value = gazeValidRatio;
+                } else if (feature === 'fixation_std_duration') {
+                    value = fixationStdDuration;
+                } else if (feature === 'gaze_dispersion') {
+                    value = gazeDispersion;
+                } else if (feature === 'pupil_mean') {
+                    value = pupilMean;
+                } else {
+                    // Use dataset mean (z=0 after standardization) for other features
+                    value = modelParams.scaler_mean[feature];
+                }
+                
+                featureVector.push(value);
+            }
+
+            // Standardize features (z-score)
+            const featureVectorZ = featureVector.map((val, idx) => {
+                const feature = modelParams.features[idx];
+                const mean = modelParams.scaler_mean[feature];
+                const std = modelParams.scaler_std[feature];
+                return (val - mean) / std;
+            });
+
+            // Compute Euclidean distance to each cluster center
+            const distances = modelParams.centers_z.map(center => {
+                let sumSqDiff = 0;
+                for (let i = 0; i < featureVectorZ.length; i++) {
+                    const diff = featureVectorZ[i] - center[i];
+                    sumSqDiff += diff * diff;
+                }
+                return Math.sqrt(sumSqDiff);
+            });
+
+            // Find nearest cluster
+            const clusterId = distances.indexOf(Math.min(...distances));
+
+            // Map cluster ID to label based on interpretation
+            // From strategy_clustering.md:
+            // Cluster 1: Higher gaze_valid_ratio, higher pupil_mean → Focused/Stable
+            // Cluster 0: Lower gaze_valid_ratio, lower pupil_mean → Exploratory/Unstable
+            // Based on centers_z: Cluster 1 has higher values for both features
+            const isFocused = clusterId === 1;
+            
+            return {
+                cluster: clusterId,
+                label: isFocused ? 'Focused / Stable' : 'Exploratory / Unstable',
+                feedback: isFocused ? [
+                    'Your gaze patterns suggest focused, deliberate attention during password creation.',
+                    'Consider using longer, more complex passwords to leverage this stable strategy.',
+                    'You may benefit from password managers that generate strong passwords.'
+                ] : [
+                    'Your gaze patterns suggest more exploratory visual search during password creation.',
+                    'Try focusing on a specific password generation strategy to improve consistency.',
+                    'Consider using mnemonic techniques or passphrase methods for better recall.'
+                ]
+            };
         }
 
         // Handle prediction button click
         predictButton.addEventListener('click', function() {
+            if (!modelParams) {
+                alert('Model not loaded yet. Please wait...');
+                return;
+            }
+
             const gazeValidRatio = parseFloat(gazeValidSlider.value);
             const fixationStdDuration = parseInt(fixationStdSlider.value);
+            const gazeDispersion = parseFloat(gazeDispersionSlider.value);
+            const pupilMean = parseFloat(pupilMeanSlider.value);
 
-            // Predict strategy
-            const prediction = predictStrategy(gazeValidRatio, fixationStdDuration);
+            try {
+                // Predict strategy using KMeans
+                const prediction = predictStrategyKMeans(gazeValidRatio, fixationStdDuration, gazeDispersion, pupilMean);
 
-            // Update UI
-            strategyLabel.textContent = prediction.label;
-            strategyLabel.className = 'strategy-label ' + (prediction.cluster === 1 ? 'focused' : 'exploratory');
-            
-            clusterId.textContent = `Cluster ID: ${prediction.cluster}`;
+                // Update UI
+                strategyLabel.textContent = prediction.label;
+                strategyLabel.className = 'strategy-label ' + (prediction.cluster === 1 ? 'focused' : 'exploratory');
+                
+                clusterId.textContent = `Cluster ID: ${prediction.cluster}`;
 
-            // Update feedback list
-            feedbackList.innerHTML = '';
-            prediction.feedback.forEach(feedback => {
-                const li = document.createElement('li');
-                li.textContent = feedback;
-                feedbackList.appendChild(li);
-            });
+                // Update feedback list
+                feedbackList.innerHTML = '';
+                prediction.feedback.forEach(feedback => {
+                    const li = document.createElement('li');
+                    li.textContent = feedback;
+                    feedbackList.appendChild(li);
+                });
 
-            // Show result panel
-            resultPanel.classList.add('show');
+                // Show result panel
+                resultPanel.classList.add('show');
+            } catch (error) {
+                console.error('Prediction error:', error);
+                alert('Error making prediction: ' + error.message);
+            }
         });
+
+        // Load model on page load
+        loadModelParams();
 
         // Also update on slider change (optional: real-time updates)
         // Uncomment below for real-time prediction updates

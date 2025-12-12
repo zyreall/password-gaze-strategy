@@ -1,0 +1,10 @@
+README.md
+pyproject.toml
+password_gaze_strategy.egg-info/PKG-INFO
+password_gaze_strategy.egg-info/SOURCES.txt
+password_gaze_strategy.egg-info/dependency_links.txt
+password_gaze_strategy.egg-info/requires.txt
+password_gaze_strategy.egg-info/top_level.txt
+src/__init__.py
+src/__main__.py
+tests/test_smoke.py

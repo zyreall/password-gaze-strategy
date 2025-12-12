@@ -1,0 +1,29 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*.so
+
+# Virtual environments
+.venv/
+venv/
+.env
+.env.*
+
+# Editors and OS files
+.DS_Store
+.idea/
+.vscode/
+
+# Project artifacts
+/data/
+/outputs/
+/logs/
+/models/
+/artifacts/
+/checkpoints/
+*.pkl
+*.joblib
+
+# Jupyter
+.ipynb_checkpoints/
+

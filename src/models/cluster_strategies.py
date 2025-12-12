@@ -285,9 +285,19 @@ def generate_report(
             else:
                 report_lines.append(f"- **Lower {feat_name}** ({val_0:.3f} vs {val_1:.3f})")
     
+    # Determine characterization based on key differences
+    # Cluster 0: lower gaze quality, higher dispersion → exploratory/unstable
+    # Cluster 1: higher gaze quality, lower dispersion → focused/stable
+    if cluster_0_prof.get('gaze_dispersion_mean', 0) > cluster_1_prof.get('gaze_dispersion_mean', 0):
+        char_0 = "**Exploratory/Unstable Strategy:** Characterized by wider gaze dispersion, lower tracking quality, and shorter fixations. Suggests more exploratory visual search patterns."
+        char_1 = "**Focused/Stable Strategy:** Characterized by tighter gaze dispersion, higher tracking quality, and longer fixations. Suggests more focused, deliberate visual attention."
+    else:
+        char_0 = "**Focused/Stable Strategy:** Characterized by tighter gaze patterns and higher tracking quality."
+        char_1 = "**Exploratory/Unstable Strategy:** Characterized by wider gaze patterns and lower tracking quality."
+    
     report_lines.extend([
         "",
-        "**Characterization:** ",
+        char_0,
         "",
         "### Strategy B (Cluster 1)",
         "",
@@ -304,7 +314,7 @@ def generate_report(
     
     report_lines.extend([
         "",
-        "**Characterization:** ",
+        char_1,
         "",
         "---",
         "",

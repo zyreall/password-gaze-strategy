@@ -70,6 +70,7 @@ The system uses trial-level gaze features aggregated from raw eye-tracking sampl
 - **Validity ratios**: Proportion of valid gaze samples (left eye, right eye, combined)
 - **Missing data rates**: Rates of missing data for gaze x/y coordinates and event durations
 
+
 All features are aggregated at the trial level, meaning each row in the processed dataset represents one complete password creation session. Participant identifiers are preserved for within-participant analysis but are excluded from clustering features.
 
 ### 3.2 Password-Related Data (Outcome Only)
@@ -126,45 +127,153 @@ This analysis is correlational and does not establish causality. Results are int
 
 ---
 
-## 5. Real-Time UI Demo
+## 5. Production Deployment
+
+The system provides a production-ready API backend (FastAPI) with a browser-based UI frontend for real-time gaze strategy prediction.
+
+### 5.1 Backend API
+
+**Location**: `src/api/main.py`
+
+The FastAPI backend loads pre-trained KMeans model parameters on startup and provides a REST API for strategy prediction.
+
+**Starting the API Server**:
+
+```bash
+# Install dependencies (if not already installed)
+python -m pip install -e .
+
+# Start the API server
+uvicorn src.api.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+The API will:
+- Load model parameters from `outputs/models/selected_kmeans_params.json` on startup
+- Validate required keys: `k`, `features`, `centers_z`, `scaler_mean`, `scaler_std`
+- Start serving on `http://localhost:8000`
+
+**API Endpoints**:
+
+- **GET `/`**: Health check endpoint
+- **GET `/health`**: Detailed health check with model status
+- **GET `/model/metadata`**: Returns model metadata (features, scaler stats, centers) for UI initialization
+- **POST `/predict`**: Strategy prediction endpoint
+
+**Prediction Request**:
+
+```json
+{
+  "features": {
+    "gaze_valid_ratio": 0.2,
+    "fixation_std_duration": 600,
+    "gaze_dispersion": 76.0,
+    "pupil_mean": 3.6,
+    "sample_count": 55153.47,
+    ...
+  }
+}
+```
+
+**Prediction Response**:
+
+```json
+{
+  "cluster": 1,
+  "label": "Focused / Stable",
+  "latency_ms": 2.34
+}
+```
+
+**Error Handling**:
+- **400 Bad Request**: Missing required features or invalid input types
+- **500 Internal Server Error**: Prediction failure (user-safe error messages, no stack traces)
+- **503 Service Unavailable**: Model not loaded
+
+**Performance**:
+- Latency is measured at runtime using `time.perf_counter()`
+- Typical latency: < 10 ms locally
+- CORS enabled for localhost origins
+
+### 5.2 Frontend UI
 
 **Location**: `ui/index.html`
 
-The UI demo provides a browser-based interface for exploring gaze-based strategy inference in real time. The demo simulates gaze input via interactive sliders and performs client-side inference using pre-trained KMeans parameters.
+The UI provides a browser-based interface that communicates with the API backend for real-time strategy inference with full control over all 18 model features.
 
-**Input Controls**:
-- **Gaze Valid Ratio** (0.0 to 1.0): Simulates the proportion of valid gaze samples
-- **Fixation Std Duration** (0 to 1500 ms): Simulates variability in fixation durations
-- **Gaze Dispersion** (0 to 150): Simulates spatial spread of gaze points
-- **Pupil Mean** (2.0 to 5.0): Simulates average pupil size
+**Basic Features (Always Visible)**:
+- **Gaze Valid Ratio**: Proportion of valid gaze samples
+- **Fixation Std Duration**: Standard deviation of fixation durations (ms)
+- **Gaze Dispersion**: Overall spatial spread of gaze points
+- **Pupil Mean**: Mean pupil size
 
-For features not exposed via sliders, default values are set to the dataset mean (z=0 after standardization).
+**Advanced Features (Collapsible Panel)**:
+The UI includes a collapsible "Advanced Features" section with 14 additional sliders for the remaining model features:
+- Sample count, fixation count, saccade count
+- Gaze valid ratio (left/right eyes separately)
+- Fixation mean/median duration
+- Fixation dispersion
+- Saccade mean duration
+- Blink count
+- Pupil variance
+- Missing data rates (gaze x/y, event duration)
 
-**Model Loading**:
-KMeans parameters are loaded from `ui/model/kmeans_params.json`, which contains:
-- Feature names and order
-- Scaler mean and standard deviation for each feature
-- Cluster centers in standardized space
+**Why 18 Features Are Needed**: The KMeans model was trained on all 18 features. While the 4 basic features have high individual importance, the full 18-dimensional feature space is required to accurately explore the model's behavior and achieve different cluster predictions. Basic mode controls only 4 key features, but advanced mode allows full model exploration.
+
+**Preset Buttons**:
+- **Preset: Cluster 0 (Exploratory)**: Loads all 18 features to Cluster 0's center values
+- **Preset: Cluster 1 (Focused)**: Loads all 18 features to Cluster 1's center values
+
+After clicking a preset, click "Predict Strategy" to verify the prediction matches the selected cluster.
+
+**Dynamic Slider Configuration**:
+- Slider ranges are automatically set to mean ± 3*std from training data
+- Ratios are clamped to [0, 1]
+- Counts are clamped to [0, ...]
+- Step sizes are adjusted based on feature type (counts/durations use step=1, ratios use step=0.001)
 
 **Output**:
-- **Strategy Label**: "Focused / Stable" or "Exploratory / Unstable"
+- **Strategy Label**: "Focused / Stable" (green) or "Exploratory / Unstable" (red)
 - **Cluster ID**: Numeric cluster assignment (0 or 1)
+- **Latency**: Prediction latency in milliseconds (displayed in UI)
 - **Feedback Suggestions**: 2-3 bullet points with recommendations based on the predicted strategy
 
 **Usage Instructions**:
 
-1. **Option A (Recommended)**: Use a local HTTP server:
+1. **Start the API backend** (see section 5.1):
    ```bash
-   cd ui
-   python3 -m http.server 8000
-   # Open http://localhost:8000 in your browser
+   uvicorn src.api.main:app --reload --port 8000
    ```
 
-2. **Option B**: Open `ui/index.html` directly in a browser (some browsers may block JSON loading due to CORS; use Option A if this occurs)
+2. **Open the UI**:
+   ```bash
+   # Use a local HTTP server
+   cd ui
+   python3 -m http.server 8080
+   # Open http://localhost:8080 in your browser
+   ```
 
-The demo performs all inference client-side using JavaScript. No backend server or network requests are required for prediction (only for initial model loading).
+3. **Use the UI**:
+   - Adjust basic sliders for quick exploration
+   - Click "Advanced Features" to expand and adjust all 18 features
+   - Use preset buttons to quickly load cluster center values
+   - Click "Predict Strategy" to get real-time predictions
+   - View cluster assignment, label, latency, and feedback
 
-**Privacy Note**: The password input field in the UI is for user context only. The password value is never read, stored, or transmitted. All inference is based solely on the simulated gaze slider values.
+**Model Metadata Loading**:
+The UI loads model metadata from:
+- **API endpoint** (preferred): `GET http://localhost:8000/model/metadata`
+- **Local file** (fallback): `ui/model/kmeans_params.json`
+
+**Error Handling**:
+- If API is unreachable: Shows "Backend API not running" message with setup instructions
+- If response is malformed: Shows "Invalid model response" message
+- Button is disabled during API requests to prevent duplicate calls
+
+**Privacy Note**: 
+- The password input field in the UI is for user context only
+- Password values are never read, stored, or transmitted
+- Only gaze feature values (from sliders) are sent to the API
+- No password content is analyzed or processed
 
 ---
 

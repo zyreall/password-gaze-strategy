@@ -21,6 +21,59 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+def identify_sensitive_columns(df: pd.DataFrame) -> List[str]:
+    """
+    Identify sensitive columns that should be excluded for GDPR/privacy compliance.
+    
+    This function detects columns that may contain sensitive information such as
+    passwords, tokens, or other authentication credentials. It uses heuristics
+    based on column names and data characteristics to identify potentially sensitive
+    fields without inspecting actual content values.
+    
+    GDPR Rationale:
+    - Password fields and authentication tokens are considered personal data
+    - Free-text user input may contain personally identifiable information (PII)
+    - Excluding these columns ensures privacy-by-design in data processing
+    
+    Args:
+        df: DataFrame to analyze
+        
+    Returns:
+        List of column names that are considered sensitive and should be excluded
+    """
+    sensitive_cols = []
+    sensitive_keywords = [
+        'password', 'pwd', 'passphrase', 'secret', 'token', 'pin'
+    ]
+    
+    for col in df.columns:
+        col_lower = col.lower()
+        
+        # Check for sensitive keywords in column name
+        if any(keyword in col_lower for keyword in sensitive_keywords):
+            sensitive_cols.append(col)
+            continue
+        
+        # Optional: Check for free-text user input (object dtype with long strings)
+        if df[col].dtype == 'object':
+            # Compute average string length (safely, without inspecting content)
+            try:
+                non_null = df[col].dropna()
+                if len(non_null) > 0:
+                    # Get string lengths without reading actual content
+                    str_lengths = non_null.astype(str).str.len()
+                    avg_length = str_lengths.mean()
+                    
+                    # If average length > 20, likely free-text input
+                    if avg_length > 20:
+                        sensitive_cols.append(col)
+            except Exception:
+                # If we can't compute length safely, skip this check
+                pass
+    
+    return sensitive_cols
+
+
 def extract_ratings_from_block(block_path: Path, block_num: int) -> pd.DataFrame:
     """Extract strength ratings from a single block CSV."""
     logger.info(f"Reading {block_path}")

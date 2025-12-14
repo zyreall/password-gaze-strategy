@@ -32,6 +32,10 @@ logger = logging.getLogger(__name__)
 
 def prepare_features_and_labels(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.Series, pd.Series]:
     """Prepare feature matrix, labels, and groups."""
+    # Drop sensitive columns first (privacy-by-design)
+    from src.utils.privacy import drop_sensitive_columns
+    df = drop_sensitive_columns(df)
+    
     # Separate features from metadata
     exclude_cols = ['trial_id', 'participant_id', 'y_label', 'strength_rating', 
                     'block', 'match_method']
@@ -56,12 +60,8 @@ def create_feature_sets(X: pd.DataFrame) -> Dict[str, pd.DataFrame]:
     feature sets for privacy compliance.
     """
     # Drop sensitive columns at the start (privacy-by-design)
-    from src.labels.extract_form_strength import identify_sensitive_columns
-    sensitive_cols = identify_sensitive_columns(X)
-    X_safe = X.drop(columns=sensitive_cols, errors='ignore')
-    
-    if len(sensitive_cols) > 0:
-        logger.debug(f"Dropped {len(sensitive_cols)} sensitive columns: {sensitive_cols}")
+    from src.utils.privacy import drop_sensitive_columns
+    X_safe = drop_sensitive_columns(X)
     
     feature_sets = {}
     

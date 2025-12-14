@@ -31,6 +31,10 @@ logger = logging.getLogger(__name__)
 
 def prepare_features_and_labels(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.Series, pd.Series]:
     """Prepare feature matrix, labels, and groups."""
+    # Drop sensitive columns first (privacy-by-design)
+    from src.utils.privacy import drop_sensitive_columns
+    df = drop_sensitive_columns(df)
+    
     # Separate features from metadata
     feature_cols = [c for c in df.columns if c not in ['trial_id', 'participant_id', 'y_label']]
     

@@ -5,7 +5,11 @@ import tempfile
 from pathlib import Path
 
 import pandas as pd
-import pytest
+
+try:
+    import pytest
+except ImportError:
+    pytest = None
 
 from src.pipeline.preprocess_all import (
     compute_file_hash,
@@ -181,11 +185,19 @@ def test_missing_raw_file_error(tmp_path):
     
     # Don't create stage1csv.csv
     
-    with pytest.raises(FileNotFoundError) as exc_info:
-        discover_raw_files(raw_dir)
-    
-    assert 'stage1csv.csv' in str(exc_info.value)
-    assert 'not found' in str(exc_info.value).lower()
+    if pytest:
+        with pytest.raises(FileNotFoundError) as exc_info:
+            discover_raw_files(raw_dir)
+        assert 'stage1csv.csv' in str(exc_info.value)
+        assert 'not found' in str(exc_info.value).lower()
+    else:
+        # Fallback: just check that it raises FileNotFoundError
+        try:
+            discover_raw_files(raw_dir)
+            assert False, "Expected FileNotFoundError"
+        except FileNotFoundError as e:
+            assert 'stage1csv.csv' in str(e)
+            assert 'not found' in str(e).lower()
 
 
 def test_manifest_includes_output_hash(tmp_path):

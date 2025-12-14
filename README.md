@@ -210,10 +210,12 @@ The system is frozen at version 1.0 as a stable baseline for user study preparat
 ```
 password-gaze-strategy/
 ├── data/
-│   ├── raw/              # Raw gaze data (anonymized)
+│   ├── raw/              # Raw gaze data (anonymized, not committed)
 │   └── processed/        # Aggregated trial-level features
 ├── src/
 │   ├── ingest/           # Data ingestion scripts
+│   ├── features/         # Feature extraction functions
+│   ├── pipeline/         # Reproducible preprocessing pipeline
 │   ├── labels/           # Label generation scripts
 │   ├── models/           # Clustering models
 │   ├── analysis/         # Statistical analysis scripts
@@ -222,9 +224,54 @@ password-gaze-strategy/
 │   ├── index.html        # Real-time UI demo
 │   └── model/            # Pre-trained KMeans parameters
 └── outputs/
-    ├── reports/          # Analysis reports (Markdown)
+    ├── reports/          # Analysis reports (Markdown) and manifests
     └── figures/          # Visualizations
 ```
+
+---
+
+## 8. Reproducible Preprocessing Pipeline
+
+The preprocessing pipeline provides a single entrypoint for converting raw gaze data into trial-level features. This ensures reproducibility and traceability of data processing steps.
+
+**What it does**:
+- Discovers raw input files in `data/raw/` (primarily `stage1csv.csv`)
+- Extracts trial-level features from raw gaze samples
+- Drops sensitive columns (password content)
+- Produces a deterministic, sorted output CSV
+- Generates a manifest JSON with file hashes and schema for reproducibility
+
+**Usage**:
+
+```bash
+python -m src.pipeline.preprocess_all \
+  --raw_dir data/raw \
+  --out_csv data/processed/trials_processed.csv \
+  --manifest outputs/reports/preprocess_manifest.json
+```
+
+**Outputs**:
+
+- **`data/processed/trials_processed.csv`**: Trial-level features with the following schema:
+  - Identifiers: `trial_id`, `participant_id`
+  - Gaze features: `gaze_valid_ratio_left`, `gaze_valid_ratio_right`, `gaze_valid_ratio`, `fixation_mean_duration`, `fixation_median_duration`, `fixation_std_duration`, `fixation_dispersion`, `saccade_mean_duration`, `blink_count`, `gaze_dispersion`, `pupil_mean`, `pupil_var`, `gaze_x_missing_rate`, `gaze_y_missing_rate`, `event_duration_missing_rate`
+  - Metadata: `sample_count`, `fixation_count`, `saccade_count`, `y_label` (if available)
+
+- **`outputs/reports/preprocess_manifest.json`**: Manifest containing:
+  - Timestamp of processing
+  - Input file paths, sizes, and SHA256 hashes
+  - Output CSV metadata (rows, columns, hash)
+  - Complete schema (column names and data types)
+
+**Data Policy**:
+- Raw data files are stored locally in `data/raw/` but are **not committed to version control** for privacy and size reasons.
+- The pipeline will fail with a clear error message if expected raw files are missing.
+- The manifest JSON provides a complete record of what files were processed, enabling reproducibility when raw data is available.
+
+**Determinism**:
+- Output rows are sorted by `(participant_id, trial_id)` before saving
+- All random operations use `random_state=42` where applicable
+- File hashes in the manifest enable verification of input/output integrity
 
 **Dependencies**:
 

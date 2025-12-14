@@ -66,17 +66,28 @@ def test_no_sensitive_columns_in_features():
     X = pd.DataFrame({
         'sample_count': [100, 200],
         'fixation_count': [50, 100],
-        'password': [1, 2],  # Should not be in features if properly excluded
+        'password': [1, 2],  # Should be dropped by create_feature_sets
+        'final_password': ['pwd1', 'pwd2'],  # Should be dropped
+        'pwd': [3, 4],  # Should be dropped
+        'passphrase': ['phrase1', 'phrase2'],  # Should be dropped
+        'gaze_valid_ratio': [0.8, 0.9],  # Should be kept
     })
     
-    # This should be caught by prepare_features_and_labels excluding 'password'
-    # But let's test create_feature_sets doesn't add sensitive columns
     feature_sets = create_feature_sets(X)
+    
+    # Verify sensitive columns are excluded from all feature sets
+    sensitive_keywords = ['password', 'pwd', 'passphrase', 'secret', 'token', 'pin', 'please enter']
     
     for feature_set_name, X_set in feature_sets.items():
         for col in X_set.columns:
-            assert 'password' not in col.lower()
-            assert 'please enter' not in col.lower()
+            col_lower = col.lower()
+            for keyword in sensitive_keywords:
+                assert keyword not in col_lower, \
+                    f"Sensitive column '{col}' found in feature set '{feature_set_name}'"
+        
+        # Verify non-sensitive columns are still present
+        assert 'gaze_valid_ratio' in X_set.columns, \
+            f"Non-sensitive column 'gaze_valid_ratio' missing from '{feature_set_name}'"
 
 
 def test_no_nans_in_features():

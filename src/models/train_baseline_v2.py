@@ -49,20 +49,33 @@ def prepare_features_and_labels(df: pd.DataFrame) -> Tuple[pd.DataFrame, pd.Seri
 
 
 def create_feature_sets(X: pd.DataFrame) -> Dict[str, pd.DataFrame]:
-    """Create different feature sets for ablation studies."""
+    """
+    Create different feature sets for ablation studies.
+    
+    Sensitive columns (password-like fields) are automatically excluded from all
+    feature sets for privacy compliance.
+    """
+    # Drop sensitive columns at the start (privacy-by-design)
+    from src.labels.extract_form_strength import identify_sensitive_columns
+    sensitive_cols = identify_sensitive_columns(X)
+    X_safe = X.drop(columns=sensitive_cols, errors='ignore')
+    
+    if len(sensitive_cols) > 0:
+        logger.debug(f"Dropped {len(sensitive_cols)} sensitive columns: {sensitive_cols}")
+    
     feature_sets = {}
     
-    # Baseline: all features
-    feature_sets['all_features'] = X.copy()
+    # Baseline: all features (from safe DataFrame)
+    feature_sets['all_features'] = X_safe.copy()
     
     # Without sample_count
-    if 'sample_count' in X.columns:
-        feature_sets['no_sample_count'] = X.drop(columns=['sample_count']).copy()
+    if 'sample_count' in X_safe.columns:
+        feature_sets['no_sample_count'] = X_safe.drop(columns=['sample_count']).copy()
     
     # Rate-normalized features (divide by sample_count where applicable)
-    if 'sample_count' in X.columns:
-        rate_normalized = X.copy()
-        count_features = [c for c in X.columns if 'count' in c.lower()]
+    if 'sample_count' in X_safe.columns:
+        rate_normalized = X_safe.copy()
+        count_features = [c for c in X_safe.columns if 'count' in c.lower()]
         for col in count_features:
             if col != 'sample_count':
                 rate_normalized[f'{col}_rate'] = rate_normalized[col] / (rate_normalized['sample_count'] + 1e-6)

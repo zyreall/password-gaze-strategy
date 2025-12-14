@@ -1,0 +1,6 @@
+# Development dependencies for password-gaze-strategy project
+# Install with: python -m pip install -r requirements-dev.txt
+
+pytest>=7.0.0
+jsonschema>=4.0.0
+

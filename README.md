@@ -37,6 +37,24 @@ Gaze Signals → Feature Extraction → KMeans Clustering → Strategy Discovery
                                                       UI Feedback
 ```
 
+## Reproducible Preprocessing Pipeline
+
+Raw gaze recordings are stored locally under `data/raw/` and are not committed
+to the repository due to privacy considerations.
+
+All preprocessing steps—from sample-level gaze signals to trial-level
+aggregated features—are implemented as a fully reproducible, end-to-end
+pipeline.
+
+The complete preprocessing pipeline can be executed with a single command:
+
+```bash
+python -m src.pipeline.preprocess_all \
+  --raw_dir data/raw \
+  --out_csv data/processed/trials_processed.csv \
+  --manifest outputs/reports/preprocess_manifest.json
+
+
 ---
 
 ## 3. Data Description
@@ -279,6 +297,83 @@ python -m src.pipeline.preprocess_all \
 - pandas, numpy, scikit-learn, scipy
 - matplotlib (for visualizations)
 - Modern web browser with JavaScript enabled (for UI demo)
+
+**Development Dependencies**:
+
+- pytest (for testing)
+- jsonschema (optional, for schema validation)
+
+---
+
+## Testing
+
+The project includes a comprehensive test suite for validating preprocessing artifacts, model selection outputs, and end-to-end pipeline functionality.
+
+### Installing Development Dependencies
+
+```bash
+# Install dev dependencies (pytest, jsonschema)
+python -m pip install -e ".[dev]"
+
+# Or if using requirements file:
+python -m pip install -r requirements-dev.txt
+```
+
+### Running Tests
+
+**Unit Tests** (fast, <30s):
+```bash
+python -m pytest -q
+```
+
+**Integration Tests** (requires dataset):
+```bash
+# Enable integration tests (runs end-to-end pipeline)
+RUN_INTEGRATION=1 python -m pytest -q tests/test_end_to_end_pipeline.py
+```
+
+### Test Coverage
+
+The test suite includes:
+
+1. **Preprocessing Artifacts** (`tests/test_preprocessing_artifacts.py`):
+   - Validates `data/processed/trials_processed.csv` exists and has required columns
+   - Checks data types and non-empty rows
+   - Tests skip gracefully if preprocessing hasn't been run
+
+2. **Model Selection Artifacts** (`tests/test_model_selection_artifacts.py`):
+   - Validates model selection report and table exist
+   - Checks figure files (PNG) are generated
+   - Validates JSON schema for exported models
+   - Verifies UI model compatibility
+
+3. **End-to-End Pipeline** (`tests/test_end_to_end_pipeline.py`):
+   - Runs full modeling pipeline with minimal config
+   - Validates all outputs are created
+   - Tests determinism (same inputs → same outputs)
+   - Requires `RUN_INTEGRATION=1` environment variable
+
+### Test Behavior
+
+- **Graceful Skipping**: Tests automatically skip if required data files are missing, with clear instructions on how to generate them
+- **Fast Execution**: Unit tests complete in <30 seconds
+- **No External Dependencies**: Tests do not require web browsers or UI automation
+- **Deterministic**: All tests produce consistent results
+
+### Dataset Requirements
+
+Most tests require the processed dataset (`data/processed/trials_processed.csv`). If this file is missing:
+- Unit tests will skip with helpful error messages
+- Integration tests will skip unless `RUN_INTEGRATION=1` is set
+- Instructions are provided for running the preprocessing pipeline
+
+To generate the required dataset:
+```bash
+python -m src.pipeline.preprocess_all \
+  --raw_dir data/raw \
+  --out_csv data/processed/trials_processed.csv \
+  --manifest outputs/reports/preprocess_manifest.json
+```
 
 ---
 

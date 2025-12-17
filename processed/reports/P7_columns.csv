@@ -1,0 +1,17 @@
+column,dtype,missing_rate
+Recording timestamp,int64,0.0
+Participant name,int64,0.0
+Recording name,object,0.0
+Event,object,0.9986077529826787
+Event value,float64,1.0
+Eye movement type,object,0.0012138808514011654
+Eye movement type index,float64,0.0012138808514011654
+Gaze event duration,float64,0.0012138808514011654
+Gaze point X,float64,0.7992934717983273
+Gaze point Y,float64,0.7992934717983273
+Fixation point X,float64,0.06293848349122041
+Fixation point Y,float64,0.06293848349122041
+Validity left,object,0.7972769432002854
+Validity right,object,0.7972769432002854
+Pupil diameter left,float64,0.8001308018550082
+Pupil diameter right,float64,0.8334159102620001

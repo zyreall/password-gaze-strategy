@@ -1,0 +1,38 @@
+{
+  "final_strategy": "effortful",
+  "confidence": 0.975916731509633,
+  "p_gaze": {
+    "effortful": 1.0,
+    "exploratory": 0.0,
+    "focused": 0.0,
+    "hesitant": 0.0
+  },
+  "p_password": {
+    "focused": 0.0008334494719546126,
+    "exploratory": 0.07502473054928893,
+    "hesitant": 0.010153493158638567,
+    "effortful": 0.9139883268201178
+  },
+  "p_final": {
+    "effortful": 0.975916731509633,
+    "exploratory": 0.021006924553800904,
+    "focused": 0.00023336585214729156,
+    "hesitant": 0.002842978084418799
+  },
+  "alpha": 0.72,
+  "password_features": {
+    "pw_len_total": 8,
+    "pw_n_lower": 2,
+    "pw_n_upper": 1,
+    "pw_n_digit": 3,
+    "pw_n_special": 2,
+    "pw_char_type_count": 4,
+    "pw_has_mixed_case": true,
+    "pw_starts_with_letter": true,
+    "pw_ends_with_digit": false,
+    "pw_max_run_digit": 3,
+    "pw_max_run_alpha": 3,
+    "pw_max_run_special": 2
+  },
+  "recommendation": "Consider balancing password complexity with ease of recall."
+}

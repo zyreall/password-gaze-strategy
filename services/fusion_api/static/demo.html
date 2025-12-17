@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Password-Gaze Fusion Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 30px;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .warning {
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 20px;
+            color: #856404;
+            font-size: 14px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #555;
+        }
+        input[type="password"],
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+        input[type="password"]:focus,
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .password-toggle {
+            margin-top: 8px;
+            font-size: 14px;
+            color: #666;
+            cursor: pointer;
+            user-select: none;
+        }
+        .password-toggle:hover {
+            color: #333;
+        }
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+        .slider-label {
+            min-width: 120px;
+            font-weight: 500;
+        }
+        input[type="range"] {
+            flex: 1;
+            height: 6px;
+            border-radius: 3px;
+            background: #ddd;
+            outline: none;
+            -webkit-appearance: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+        }
+        .slider-value {
+            min-width: 50px;
+            text-align: right;
+            font-weight: 600;
+            color: #667eea;
+        }
+        .presets {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .preset-btn {
+            padding: 12px;
+            border: 2px solid #667eea;
+            background: white;
+            color: #667eea;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .preset-btn:hover {
+            background: #667eea;
+            color: white;
+        }
+        .analyze-btn {
+            width: 100%;
+            padding: 15px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .analyze-btn:hover {
+            background: #5568d3;
+        }
+        .analyze-btn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .results {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            display: none;
+        }
+        .results.show {
+            display: block;
+        }
+        .result-item {
+            margin-bottom: 15px;
+        }
+        .result-label {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        .result-value {
+            color: #666;
+            padding: 8px;
+            background: white;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+        }
+        .strategy-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .strategy-focused { background: #4CAF50; color: white; }
+        .strategy-exploratory { background: #2196F3; color: white; }
+        .strategy-hesitant { background: #FF9800; color: white; }
+        .strategy-effortful { background: #9C27B0; color: white; }
+        .error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+            padding: 12px;
+            border-radius: 6px;
+            margin-top: 20px;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔒 Password-Gaze Fusion Demo</h1>
+        <div class="warning">
+            ⚠️ Testing-only demo. Password is processed in-memory and not stored.
+        </div>
+
+        <form id="analyzeForm">
+            <div class="form-group">
+                <label for="password">Password (test input)</label>
+                <input type="password" id="password" name="password" placeholder="Enter password..." required>
+                <span class="password-toggle" onclick="togglePassword()">👁️ Show</span>
+            </div>
+
+            <div class="form-group">
+                <label>Gaze Parameters</label>
+                <div class="slider-container">
+                    <span class="slider-label">Focus</span>
+                    <input type="range" id="focus" min="0" max="1" step="0.01" value="0.5">
+                    <span class="slider-value" id="focusValue">0.50</span>
+                </div>
+                <div class="slider-container">
+                    <span class="slider-label">Exploration</span>
+                    <input type="range" id="exploration" min="0" max="1" step="0.01" value="0.5">
+                    <span class="slider-value" id="explorationValue">0.50</span>
+                </div>
+                <div class="slider-container">
+                    <span class="slider-label">Effort</span>
+                    <input type="range" id="effort" min="0" max="1" step="0.01" value="0.5">
+                    <span class="slider-value" id="effortValue">0.50</span>
+                </div>
+                <div class="slider-container">
+                    <span class="slider-label">Gaze Quality</span>
+                    <input type="range" id="quality" min="0" max="1" step="0.01" value="0.5">
+                    <span class="slider-value" id="qualityValue">0.50</span>
+                </div>
+            </div>
+
+            <div class="presets">
+                <button type="button" class="preset-btn" onclick="setPreset('focused')">Focused Preset</button>
+                <button type="button" class="preset-btn" onclick="setPreset('exploratory')">Exploratory Preset</button>
+                <button type="button" class="preset-btn" onclick="setPreset('hesitant')">Hesitant Preset</button>
+                <button type="button" class="preset-btn" onclick="setPreset('effortful')">Effortful Preset</button>
+            </div>
+
+            <button type="submit" class="analyze-btn" id="analyzeBtn">Analyze</button>
+        </form>
+
+        <div id="error" class="error" style="display: none;"></div>
+        <div id="loading" class="loading" style="display: none;">Analyzing...</div>
+
+        <div id="results" class="results">
+            <div class="result-item">
+                <div class="result-label">Final Strategy</div>
+                <div class="result-value">
+                    <span id="finalStrategy" class="strategy-badge"></span>
+                </div>
+            </div>
+            <div class="result-item">
+                <div class="result-label">Confidence</div>
+                <div class="result-value" id="confidence"></div>
+            </div>
+            <div class="result-item">
+                <div class="result-label">Alpha (Fusion Weight)</div>
+                <div class="result-value" id="alpha"></div>
+            </div>
+            <div class="result-item">
+                <div class="result-label">Recommendation</div>
+                <div class="result-value" id="recommendation"></div>
+            </div>
+            <div class="result-item">
+                <div class="result-label">Password Features</div>
+                <div class="result-value" id="pwFeatures"></div>
+            </div>
+            <div class="result-item">
+                <div class="result-label">Final Probabilities (p_final)</div>
+                <div class="result-value" id="pFinal"></div>
+            </div>
+            <div class="result-item">
+                <div class="result-label">Gaze Probabilities (p_gaze)</div>
+                <div class="result-value" id="pGaze"></div>
+            </div>
+            <div class="result-item">
+                <div class="result-label">Password Probabilities (p_password)</div>
+                <div class="result-value" id="pPassword"></div>
+            </div>
+            <div class="result-item">
+                <div class="result-label">Full Response JSON</div>
+                <div class="result-value" id="fullJson"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Slider value updates
+        ['focus', 'exploration', 'effort', 'quality'].forEach(id => {
+            const slider = document.getElementById(id);
+            const valueDisplay = document.getElementById(id + 'Value');
+            slider.addEventListener('input', (e) => {
+                valueDisplay.textContent = parseFloat(e.target.value).toFixed(2);
+            });
+        });
+
+        // Password toggle
+        function togglePassword() {
+            const passwordInput = document.getElementById('password');
+            const toggle = document.querySelector('.password-toggle');
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                toggle.textContent = '🙈 Hide';
+            } else {
+                passwordInput.type = 'password';
+                toggle.textContent = '👁️ Show';
+            }
+        }
+
+        // Preset buttons
+        const presets = {
+            focused: { focus: 0.85, exploration: 0.10, effort: 0.40, quality: 0.30, password: 'password' },
+            exploratory: { focus: 0.45, exploration: 0.85, effort: 0.20, quality: 0.30, password: 'Abcd2025xy' },
+            hesitant: { focus: 0.40, exploration: 0.60, effort: 0.15, quality: 0.20, password: 'password1234' },
+            effortful: { focus: 0.85, exploration: 0.25, effort: 0.90, quality: 0.20, password: 'Abc123!!' }
+        };
+
+        function setPreset(name) {
+            const preset = presets[name];
+            document.getElementById('focus').value = preset.focus;
+            document.getElementById('exploration').value = preset.exploration;
+            document.getElementById('effort').value = preset.effort;
+            document.getElementById('quality').value = preset.quality;
+            document.getElementById('password').value = preset.password;
+            
+            // Update displays
+            document.getElementById('focusValue').textContent = preset.focus.toFixed(2);
+            document.getElementById('explorationValue').textContent = preset.exploration.toFixed(2);
+            document.getElementById('effortValue').textContent = preset.effort.toFixed(2);
+            document.getElementById('qualityValue').textContent = preset.quality.toFixed(2);
+        }
+
+        // Form submission
+        document.getElementById('analyzeForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const errorDiv = document.getElementById('error');
+            const loadingDiv = document.getElementById('loading');
+            const resultsDiv = document.getElementById('results');
+            const analyzeBtn = document.getElementById('analyzeBtn');
+            
+            errorDiv.style.display = 'none';
+            resultsDiv.classList.remove('show');
+            loadingDiv.style.display = 'block';
+            analyzeBtn.disabled = true;
+
+            const requestData = {
+                password: document.getElementById('password').value,
+                focus: parseFloat(document.getElementById('focus').value),
+                exploration: parseFloat(document.getElementById('exploration').value),
+                effort: parseFloat(document.getElementById('effort').value),
+                quality: parseFloat(document.getElementById('quality').value)
+            };
+
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(requestData)
+                });
+
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || 'Analysis failed');
+                }
+
+                const data = await response.json();
+
+                // Display results
+                const strategyEl = document.getElementById('finalStrategy');
+                strategyEl.textContent = data.final_strategy;
+                strategyEl.className = 'strategy-badge strategy-' + data.final_strategy;
+
+                document.getElementById('confidence').textContent = data.confidence.toFixed(4);
+                document.getElementById('alpha').textContent = data.alpha.toFixed(4);
+                document.getElementById('recommendation').textContent = data.recommendation;
+                document.getElementById('pwFeatures').textContent = JSON.stringify(data.pw_features, null, 2);
+                document.getElementById('pFinal').textContent = JSON.stringify(data.p_final, null, 2);
+                document.getElementById('pGaze').textContent = JSON.stringify(data.p_gaze, null, 2);
+                document.getElementById('pPassword').textContent = JSON.stringify(data.p_password, null, 2);
+                document.getElementById('fullJson').textContent = JSON.stringify(data, null, 2);
+
+                resultsDiv.classList.add('show');
+
+                // Optional: Clear password after successful analysis
+                // document.getElementById('password').value = '';
+
+            } catch (error) {
+                errorDiv.textContent = 'Error: ' + error.message;
+                errorDiv.style.display = 'block';
+            } finally {
+                loadingDiv.style.display = 'none';
+                analyzeBtn.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
+
+
+

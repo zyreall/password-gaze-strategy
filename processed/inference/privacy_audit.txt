@@ -1,0 +1,9 @@
+Privacy Audit Report
+================================================================================
+
+Scanned directory: processed/inference
+Number of synthetic passwords checked: 200
+Status: PASSED
+
+No plaintext passwords detected in output files.
+All outputs contain only abstract features.

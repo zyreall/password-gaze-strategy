@@ -1,0 +1,2 @@
+n_cases,alpha_mean,alpha_std,alpha_min,alpha_max,flip_rate_under_noise,agreement_gaze_vs_final,agreement_password_vs_final,mean_confidence,std_confidence,confidence_q25,confidence_q50,confidence_q75,mean_entropy_gaze,mean_entropy_password,mean_entropy_final,count_effortful,count_exploratory,count_focused,count_hesitant
+200,0.7295,0.14342855364257148,0.32,0.9,0.0,0.965,0.375,0.8235393311567469,0.13625344238654474,0.7248734094869785,0.8027889104502781,0.9580190637227513,0.0,0.5384531896742346,0.48604731448678884,193,6,0,1

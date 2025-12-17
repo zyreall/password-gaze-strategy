@@ -1,0 +1,14 @@
+dataset,role,column_name
+gaze_all_trial_features_labeled,participant,trial_id
+gaze_all_trial_features_labeled,participant,participant_name
+gaze_all_trial_features_labeled,participant,valid_left_ratio
+gaze_all_trial_features_labeled,participant,valid_right_ratio
+gaze_all_trial_features_labeled,recording,trial_id
+gaze_all_trial_features_labeled,recording,recording_name
+gaze_all_trial_features_labeled,trial_id,trial_id
+final_passwords,participant,participant rounded rating 1-5
+final_passwords,participant,Participant ID
+block1_form,participant,Participant ID
+block1_form,time,Timestamp
+block2_form,participant,Participant ID
+block2_form,time,Timestamp

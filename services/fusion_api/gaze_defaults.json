@@ -1,0 +1,22 @@
+{
+  "n_rows": 60000.0,
+  "valid_left_ratio": 0.18,
+  "valid_right_ratio": 0.18,
+  "fixation_count": 50000.0,
+  "saccade_count": 3000.0,
+  "fixation_ratio": 0.85,
+  "saccade_ratio": 0.05,
+  "gaze_event_duration_mean": 1300.0,
+  "gaze_event_duration_std": 1600.0,
+  "gaze_dispersion": 200.0,
+  "fixation_dispersion": 180.0,
+  "pupil_mean": 4.0,
+  "pupil_std": 0.2,
+  "focused_score": 0.0,
+  "exploratory_score": 0.0,
+  "effortful_score": 0.0,
+  "hesitant_score": 0.0
+}
+
+
+
